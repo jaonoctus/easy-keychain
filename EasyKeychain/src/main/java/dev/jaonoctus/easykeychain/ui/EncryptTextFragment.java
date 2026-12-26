@@ -190,6 +190,13 @@ public class EncryptTextFragment
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int itemId = item.getItemId();
+        boolean startsOperation = itemId == R.id.encrypt_copy || itemId == R.id.encrypt_share
+                || itemId == R.id.encrypt_paste;
+        if (startsOperation && !isReadyForOperation()) {
+            // also keeps what the running operation does with its result
+            return true;
+        }
+
         if (itemId == R.id.check_enable_compression) {
             toggleEnableCompression(item, !item.isChecked());
         } else if (itemId == R.id.check_enable_self_encrypt) {
