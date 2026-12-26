@@ -109,8 +109,7 @@ public class TemporaryFileProvider extends ContentProvider {
     }
 
     public static Uri createFile(Context context) {
-        ContentValues contentValues = new ContentValues();
-        return context.getContentResolver().insert(CONTENT_URI, contentValues);
+        return createFile(context, null, null);
     }
 
     public static int setName(Context context, Uri uri, String name) {
@@ -346,9 +345,10 @@ public class TemporaryFileProvider extends ContentProvider {
             Timber.d("Cleaning up temporary files…");
 
             ContentResolver contentResolver = getApplicationContext().getContentResolver();
+            // older versions stored some files without a creation time, those are always stale
             contentResolver.delete(
                     CONTENT_URI,
-                    TemporaryFileColumns.COLUMN_TIME + " <= ?",
+                    TemporaryFileColumns.COLUMN_TIME + " <= ? OR " + TemporaryFileColumns.COLUMN_TIME + " IS NULL",
                     new String[]{Long.toString(System.currentTimeMillis() - Constants.TEMPFILE_TTL)}
             );
 
