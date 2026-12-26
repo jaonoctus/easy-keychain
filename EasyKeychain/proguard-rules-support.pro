@@ -4,3 +4,11 @@
 #   java.lang.RuntimeException: Failed to create an instance of class androidx.work.impl.WorkDatabase
 # which crashed the release build on startup, in WorkManager's initializer.
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# Android calls these hidden methods when it writes styled text to a Parcel, for example for an
+# accessibility service. They are not in the SDK, so R8 does not see that they override anything and
+# renames them, which crashes the app with an AbstractMethodError.
+-keepclassmembers class * implements android.text.ParcelableSpan {
+    int getSpanTypeIdInternal();
+    void writeToParcelInternal(android.os.Parcel, int);
+}
