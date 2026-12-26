@@ -355,6 +355,13 @@ public class EncryptFilesFragment
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int itemId = item.getItemId();
+        boolean startsOperation = itemId == R.id.encrypt_save || itemId == R.id.encrypt_share
+                || itemId == R.id.encrypt_copy;
+        if (startsOperation && !isReadyForOperation()) {
+            // also keeps what the running operation does with its result
+            return true;
+        }
+
         if (itemId == R.id.encrypt_save) {
             hideKeyboard();
             mAfterEncryptAction = AfterEncryptAction.SAVE;

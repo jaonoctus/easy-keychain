@@ -96,6 +96,12 @@ public abstract class CryptoOperationFragment<T extends Parcelable, S extends Op
         return false;
     }
 
+    /** Returns false if a tap should be ignored, because an operation is still running or
+     * another screen, such as the share sheet with its result, is about to open. */
+    protected boolean isReadyForOperation() {
+        return isResumed() && !mOperationHelper.isOperationRunning();
+    }
+
     public void setProgressMessageResource(int id) {
         mOperationHelper.setProgressMessageResource(id);
     }

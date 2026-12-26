@@ -106,6 +106,7 @@ public class CryptoOperationHelper<T extends Parcelable, S extends OperationResu
     private Callback<T, S> mCallback;
 
     private boolean mUseFragment; // short hand for mActivity == null
+    private boolean mOperationRunning = false;
 
     /**
      * If OperationHelper is being integrated into an activity
@@ -212,6 +213,7 @@ public class CryptoOperationHelper<T extends Parcelable, S extends OperationResu
             return false;
         }
         Timber.d("handling activity result in OperationHelper");
+        mOperationRunning = false;
         // filter out mHelperId from requestCode
         requestCode ^= mHelperId;
 
@@ -274,6 +276,8 @@ public class CryptoOperationHelper<T extends Parcelable, S extends OperationResu
             throw new NullPointerException();
         }
 
+        mOperationRunning = true;
+
         ProgressDialogManager progressDialogManager;
         if (mProgressMessageResource != null) {
             progressDialogManager = new ProgressDialogManager(activity);
@@ -319,6 +323,11 @@ public class CryptoOperationHelper<T extends Parcelable, S extends OperationResu
         }
     }
 
+    /** Returns true until the result was handed to the callback, also while waiting for user input. */
+    public boolean isOperationRunning() {
+        return mOperationRunning;
+    }
+
     public void cryptoOperation() {
         operationStartTime = SystemClock.elapsedRealtime();
         cryptoOperation(CryptoInputParcel.createCryptoInputParcel(new Date()));
@@ -348,6 +357,7 @@ public class CryptoOperationHelper<T extends Parcelable, S extends OperationResu
     }
 
     private void returnResultToCallback(OperationResult result) {
+        mOperationRunning = false;
         try {
             if (result.success()) {
                 // noinspection unchecked, because type erasure :(
