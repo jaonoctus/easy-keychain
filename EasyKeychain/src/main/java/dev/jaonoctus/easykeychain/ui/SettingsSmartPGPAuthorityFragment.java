@@ -196,8 +196,6 @@ public class SettingsSmartPGPAuthorityFragment extends Fragment implements Recyc
             if (old_alias != null) {
                 old_cert = ks.getCertificate(old_alias);
                 ks.deleteEntry(old_alias);
-                mAuthorities.remove(old_alias);
-                mAdapter.notifyItemRemoved(position);
             }
 
             Certificate new_cert = null;
@@ -227,7 +225,15 @@ public class SettingsSmartPGPAuthorityFragment extends Fragment implements Recyc
 
             ks.setCertificateEntry(new_alias, x509cert);
 
-            SettingsSmartPGPAuthoritiesActivity.writeKeystore(getContext(), ks);
+            if (!SettingsSmartPGPAuthoritiesActivity.writeKeystore(getContext(), ks)) {
+                notifySaveFailed();
+                return false;
+            }
+
+            if (old_alias != null) {
+                mAuthorities.remove(old_alias);
+                mAdapter.notifyItemRemoved(position);
+            }
 
             mAuthorities.add(new_alias);
             mAdapter.notifyItemInserted(mAuthorities.size() - 1);
@@ -245,6 +251,10 @@ public class SettingsSmartPGPAuthorityFragment extends Fragment implements Recyc
         return false;
     }
 
+    private void notifySaveFailed() {
+        Notify.create(getActivity(), "Failed to save authorities", Notify.LENGTH_LONG, Notify.Style.ERROR).show();
+    }
+
     private boolean deleteAuthority(final int position) {
         try {
             final KeyStore ks = SettingsSmartPGPAuthoritiesActivity.readKeystore(getContext());
@@ -255,7 +265,10 @@ public class SettingsSmartPGPAuthorityFragment extends Fragment implements Recyc
 
             ks.deleteEntry(mAuthorities.get(position));
 
-            SettingsSmartPGPAuthoritiesActivity.writeKeystore(getContext(), ks);
+            if (!SettingsSmartPGPAuthoritiesActivity.writeKeystore(getContext(), ks)) {
+                notifySaveFailed();
+                return false;
+            }
 
             mAuthorities.remove(mAuthorities.get(position));
             mAdapter.notifyItemRemoved(position);
