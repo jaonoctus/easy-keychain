@@ -1,5 +1,17 @@
 [//]: # (NOTE: Please put every sentence in its own line, Transifex puts every line in its own translation field!)
 
+## 1.1.0
+
+  * Offer to import keys and decrypt messages found in the clipboard
+  * Paste a public key directly into the recipient field when encrypting
+  * Fix the progress dialog staying open and blocking the screen (thanks to xuenhua)
+  * Fix repeated taps on share, copy or save encrypting more than once
+  * Fix temporary files that were never cleaned up (thanks to xuenhua)
+  * Fix files staying open after reading keys (thanks to amalsaidov)
+  * Keep the stored SmartPGP authorities when saving changes to them fails
+  * Fix the key screen and messages being covered by the navigation bar
+  * Smaller app download
+
 ## 1.0.0
 First release of EasyKeychain.
 
