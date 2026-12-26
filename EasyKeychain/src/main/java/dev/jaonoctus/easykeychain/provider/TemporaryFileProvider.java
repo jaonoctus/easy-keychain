@@ -345,9 +345,10 @@ public class TemporaryFileProvider extends ContentProvider {
             Timber.d("Cleaning up temporary files…");
 
             ContentResolver contentResolver = getApplicationContext().getContentResolver();
+            // older versions stored some files without a creation time, those are always stale
             contentResolver.delete(
                     CONTENT_URI,
-                    TemporaryFileColumns.COLUMN_TIME + " <= ?",
+                    TemporaryFileColumns.COLUMN_TIME + " <= ? OR " + TemporaryFileColumns.COLUMN_TIME + " IS NULL",
                     new String[]{Long.toString(System.currentTimeMillis() - Constants.TEMPFILE_TTL)}
             );
 
