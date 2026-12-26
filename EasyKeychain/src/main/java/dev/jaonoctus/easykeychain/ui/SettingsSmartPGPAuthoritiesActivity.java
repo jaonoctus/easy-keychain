@@ -28,7 +28,10 @@ import dev.jaonoctus.easykeychain.ui.base.BaseActivity;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.security.KeyStore;
+
+import timber.log.Timber;
 
 
 public class SettingsSmartPGPAuthoritiesActivity extends BaseActivity {
@@ -91,9 +94,9 @@ public class SettingsSmartPGPAuthoritiesActivity extends BaseActivity {
             ks.load(null, null);
 
             if (kf.exists()) {
-                final FileInputStream fis = new FileInputStream(kf);
-                ks.load(fis, null);
-                fis.close();
+                try (FileInputStream fis = new FileInputStream(kf)) {
+                    ks.load(fis, null);
+                }
             }
 
             return ks;
@@ -102,19 +105,31 @@ public class SettingsSmartPGPAuthoritiesActivity extends BaseActivity {
         }
     }
 
-    public static final void writeKeystore(final Context ctx, final KeyStore ks) {
-        try {
-            final File kf = new File(ctx.getFilesDir(), KEYSTORE_FILE);
+    /**
+     * Replaces the stored keystore. If this fails, the previous keystore is left as it was.
+     *
+     * @return whether the keystore was saved
+     */
+    public static final boolean writeKeystore(final Context ctx, final KeyStore ks) {
+        final File kf = new File(ctx.getFilesDir(), KEYSTORE_FILE);
+        final File tmp = new File(ctx.getFilesDir(), KEYSTORE_FILE + ".tmp");
 
-            if (kf.exists()) {
-                kf.delete();
+        try {
+            try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                ks.store(fos, null);
+                fos.flush();
+                fos.getFD().sync();
             }
 
-            final FileOutputStream fos = new FileOutputStream(kf);
-            ks.store(fos, null);
-            fos.flush();
-            fos.close();
+            if (!tmp.renameTo(kf)) {
+                throw new IOException("Failed to replace the keystore file");
+            }
+
+            return true;
         } catch (Exception e) {
+            Timber.e(e, "Error writing SmartPGP authorities keystore!");
+            tmp.delete();
+            return false;
         }
     }
 }
