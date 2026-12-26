@@ -71,7 +71,6 @@ public class ProgressDialogManager {
                     progressDialogMessage, progressDialogStyle, cancellationSignal != null);
 
             frag.setCancellationSignal(cancellationSignal);
-            cachedFragment = frag;
 
             // Use a Handler to ensure the dialog is displayed at the right time.
             mainHandler.post(() -> {
@@ -85,6 +84,7 @@ public class ProgressDialogManager {
                     final FragmentManager manager = activity.getSupportFragmentManager();
                     if (manager != null && !manager.isStateSaved()) {
                         frag.show(manager, TAG_PROGRESS_DIALOG);
+                        cachedFragment = frag;
                     }
                 } catch (Exception e) {
                     Timber.e(e, "Error showing progress dialog");
@@ -102,9 +102,8 @@ public class ProgressDialogManager {
         }
 
         try {
-            ProgressDialogFragment progressDialogFragment = getProgressDialogFragment();
-            if (progressDialogFragment != null) {
-                progressDialogFragment.setPreventCancel();
+            if (cachedFragment != null) {
+                cachedFragment.setPreventCancel();
             }
         } catch (Exception e) {
             Timber.e(e, "Error setting prevent cancel");
@@ -125,9 +124,9 @@ public class ProgressDialogManager {
 
     private void dismissInternal() {
         try {
-            ProgressDialogFragment progressDialogFragment = getProgressDialogFragment();
-            if (progressDialogFragment != null) {
-                progressDialogFragment.dismissAllowingStateLoss();
+            // a destroyed activity has closed its dialogs already
+            if (cachedFragment != null && !activity.isDestroyed()) {
+                cachedFragment.dismissAllowingStateLoss();
             }
             cachedFragment = null;
         } catch (Exception e) {
@@ -141,33 +140,16 @@ public class ProgressDialogManager {
         }
 
         try {
-            ProgressDialogFragment progressDialogFragment = getProgressDialogFragment();
-            if (progressDialogFragment != null) {
+            // the dialog is added some time after show(), and has no resources until then
+            if (cachedFragment != null && cachedFragment.isAdded()) {
                 if (resourceInt != null) {
-                    progressDialogFragment.setProgress(resourceInt, progress, max);
+                    cachedFragment.setProgress(resourceInt, progress, max);
                 } else {
-                    progressDialogFragment.setProgress(progress, max);
+                    cachedFragment.setProgress(progress, max);
                 }
             }
         } catch (Exception e) {
             Timber.e(e, "Error setting progress");
         }
-    }
-
-    private ProgressDialogFragment getProgressDialogFragment() {
-        if (cachedFragment != null) {
-            return cachedFragment;
-        }
-
-        try {
-            if (activity != null && activity.getSupportFragmentManager() != null) {
-                return (ProgressDialogFragment) activity.getSupportFragmentManager()
-                        .findFragmentByTag(TAG_PROGRESS_DIALOG);
-            }
-        } catch (Exception e) {
-            Timber.e(e, "Error finding progress dialog fragment");
-        }
-
-        return null;
     }
 }

@@ -21,15 +21,24 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowLooper;
+import timber.log.Timber;
 
 
 @RunWith(KeychainTestRunner.class)
 public class ProgressDialogManagerTest {
     private ActivityController<FragmentActivity> controller;
     private FragmentActivity activity;
+    private final List<String> logged = new ArrayList<>();
+    private final Timber.Tree logTree = new Timber.Tree() {
+        @Override
+        protected void log(int priority, String tag, String message, Throwable t) {
+            logged.add(message);
+        }
+    };
 
     @Before
     public void setUp() {
+        Timber.plant(logTree);
         controller = Robolectric.buildActivity(FragmentActivity.class);
         activity = controller.get();
         activity.setTheme(R.style.Theme_Keychain_Light);
@@ -38,6 +47,7 @@ public class ProgressDialogManagerTest {
 
     @After
     public void tearDown() {
+        Timber.uproot(logTree);
         controller.close();
     }
 
@@ -125,6 +135,45 @@ public class ProgressDialogManagerTest {
         Assert.assertEquals(2, dialog.getMax());
     }
 
+    @Test
+    public void onSetProgress__whileTheDialogIsBeingAdded() {
+        ProgressDialogManager manager = show("first");
+        ShadowLooper.shadowMainLooper().runOneTask();
+
+        manager.onSetProgress(R.string.progress_processing, 1, 2);
+        ShadowLooper.idleMainLooper();
+
+        assertShowing("first");
+    }
+
+    @Test
+    public void dismiss__beforeTheDialogIsShownLeavesTheOneOfAnotherOperation() {
+        show("first");
+        ShadowLooper.idleMainLooper();
+        ProgressDialogManager second = show("second");
+
+        second.dismissAllowingStateLoss();
+        ShadowLooper.idleMainLooper();
+
+        assertShowing("first");
+    }
+
+    @Test
+    public void dismiss__afterTheActivityWasDestroyed() {
+        ProgressDialogManager manager = show("first");
+        ShadowLooper.idleMainLooper();
+        controller.pause().stop().destroy();
+
+        manager.dismissAllowingStateLoss();
+        ShadowLooper.idleMainLooper();
+
+        assertNothingLogged();
+    }
+
+    private void assertNothingLogged() {
+        Assert.assertEquals(List.of(), logged);
+    }
+
     private ProgressDialogManager show(String message) {
         ProgressDialogManager manager = new ProgressDialogManager(activity);
         manager.showProgressDialog(message, ProgressDialog.STYLE_HORIZONTAL, null);
@@ -147,5 +196,6 @@ public class ProgressDialogManagerTest {
             actual.add(fragment.getArguments().getString("message"));
         }
         Assert.assertEquals(List.of(messages), actual);
+        assertNothingLogged();
     }
 }
