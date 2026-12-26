@@ -25,6 +25,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ScrollView;
 
+import dev.jaonoctus.easykeychain.ui.util.ListNumberSpan;
 import org.markdown4j.Markdown4jProcessor;
 import org.sufficientlysecure.htmltextview.HtmlResImageGetter;
 import org.sufficientlysecure.htmltextview.HtmlTextView;
@@ -69,6 +70,7 @@ public class HelpMarkdownFragment extends Fragment {
             String html = new Markdown4jProcessor().process(
                     getActivity().getResources().openRawResource(mHtmlFile));
             text.setHtml(html, new HtmlResImageGetter(text));
+            ListNumberSpan.replaceNumberSpans(text);
         } catch (IOException e) {
             Timber.e(e, "IOException");
         }
