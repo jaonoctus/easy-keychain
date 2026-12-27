@@ -105,6 +105,37 @@ kotlin {
     }
 }
 
+// SQLDelight goes through the .sq files in the order in which the file system lists them, so the same
+// source gives a different APK on another machine. Sort what it generates: the statements that create
+// the tables, whose order makes no difference to SQLite, and the classes with the queries.
+tasks.withType(com.squareup.sqldelight.gradle.SqlDelightTask).configureEach { task ->
+    task.doLast {
+        def createStatement = ~/(?s) *driver\.execute\(null, """(?:(?!""").)*"""\.trimMargin\(\), 0\)\n/
+        def files = task.outputs.files.asFileTree.matching { include '**/DatabaseImpl.kt' }.files
+        if (files.isEmpty()) {
+            throw new GradleException('SQLDelight did not generate a DatabaseImpl.kt')
+        }
+        files.each { file ->
+            def parts = file.getText('UTF-8').split(/(?m)^(?=private class \w+QueriesImpl\()/) as List
+            def database = parts.head()
+            def queries = parts.tail()*.trim().sort()
+
+            def start = database.indexOf('override fun create(driver: SqlDriver)')
+            def end = database.indexOf('override fun migrate(', start)
+            def create = start < 0 || end < 0 ? '' : database.substring(start, end)
+            def statements = create.findAll(createStatement)
+            def block = statements.join('')
+            if (queries.isEmpty() || statements.isEmpty() || !create.contains(block)
+                    || statements.size() != create.count('driver.execute(')
+                    || !statements.every { it.contains('|CREATE TABLE ') }) {
+                throw new GradleException("Cannot sort $file, did SQLDelight change?")
+            }
+            database = database.replace(block, statements.sort(false).join(''))
+            file.setText(database + queries.join('\n\n') + '\n', 'UTF-8')
+        }
+    }
+}
+
 android {
     compileSdkVersion rootProject.ext.compileSdkVersion
     namespace = 'dev.jaonoctus.easykeychain'
@@ -233,6 +264,12 @@ android {
         checkAllWarnings = true
         htmlReport = true
         htmlOutput = file('lint-report.html')
+    }
+
+    // The Android Gradle Plugin adds a list of the dependencies to the APK's signing block, encrypted
+    // so that only Google can read it. Leave it out of the APKs, F-Droid does not accept it.
+    dependenciesInfo {
+        includeInApk = false
     }
 
     buildFeatures {
