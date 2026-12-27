@@ -235,6 +235,12 @@ android {
         htmlOutput = file('lint-report.html')
     }
 
+    // The Android Gradle Plugin adds a list of the dependencies to the APK's signing block, encrypted
+    // so that only Google can read it. Leave it out of the APKs, F-Droid does not accept it.
+    dependenciesInfo {
+        includeInApk = false
+    }
+
     buildFeatures {
         dataBinding = true
         buildConfig = true
