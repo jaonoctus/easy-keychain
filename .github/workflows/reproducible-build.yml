@@ -1,0 +1,72 @@
+name: Reproducible build
+
+# Builds a released version from source and checks that the result, with the signature of the
+# published APK copied onto it, is the published APK. F-Droid needs this to ship our signature.
+# On a pull request it only builds the APK and keeps it, to compare it with a build made elsewhere.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to check (default is the latest release)
+        required: false
+  pull_request:
+    branches:
+      - master
+    paths:
+      - .github/workflows/reproducible-build.yml
+      - '**/*.gradle'
+      - gradle/**
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Build and compare
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REQUESTED_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Find the release
+        id: release
+        if: github.event_name != 'pull_request'
+        run: |
+          tag="${REQUESTED_TAG:-$(gh release view --json tagName --jq .tagName)}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || format('refs/tags/{0}', steps.release.outputs.tag) }}
+          submodules: true
+      - name: Install JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the APK
+        run: ./gradlew --no-build-cache :EasyKeychain:assembleRelease
+      - name: Download the published APK
+        if: github.event_name != 'pull_request'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: gh release download "$TAG" --pattern '*.apk' --output published.apk
+      - name: Compare
+        if: github.event_name != 'pull_request'
+        run: |
+          built=EasyKeychain/build/outputs/apk/release/EasyKeychain-release-unsigned.apk
+          export PATH="$PATH:$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          pipx run apksigcopier==1.1.1 copy published.apk "$built" rebuilt.apk
+          sha256sum published.apk rebuilt.apk
+          cmp published.apk rebuilt.apk
+          apksigner verify --print-certs rebuilt.apk
+      - name: Archive the APK
+        uses: actions/upload-artifact@v4
+        if: failure() || github.event_name == 'pull_request'
+        with:
+          name: rebuilt-apk
+          path: EasyKeychain/build/outputs/apk/release/*.apk
